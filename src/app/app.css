@@ -160,7 +160,7 @@ figure { margin: 0; }
 .input:hover { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
 .input:focus-visible { border-color: var(--accent); outline-offset: 0; }
 
-/* ── header ──────────────────────────────────────────────────────── */
+/* ── header: left sidebar on desktop, top bar on narrow screens ── */
 .site-head {
   position: sticky;
   top: 0;
@@ -181,14 +181,50 @@ figure { margin: 0; }
 .brand-name { font-family: var(--font-heading); font-weight: 600; font-size: 19px; letter-spacing: 0.02em; }
 .brand-role { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-ink); }
 .head-nav { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-6); }
-.head-nav > a:not(.btn) {
+.head-nav > a {
   font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink);
   text-decoration: none;
 }
-.head-nav > a:not(.btn):hover { color: var(--accent-ink); }
+.head-nav > a:hover { color: var(--accent-ink); }
+.head-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); }
+
+@media (min-width: 901px) {
+  :host { --side-w: 232px; padding-left: var(--side-w); }
+  .site-head {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--side-w);
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: blur(6px);
+  }
+  .head-inner {
+    height: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: var(--sp-12);
+    padding: var(--sp-12) var(--sp-6) var(--sp-8);
+    overflow-y: auto;
+  }
+  .brand { margin-right: 0; flex-direction: column; gap: var(--sp-1); }
+  .brand-name { font-size: 22px; }
+  .head-nav { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 0; }
+  .head-nav > a {
+    padding: var(--sp-3) 0 var(--sp-3) var(--sp-4);
+    border-left: 2px solid var(--line-2);
+    transition: color 0.2s ease, border-color 0.2s ease, padding 0.2s ease;
+  }
+  .head-nav > a:hover { border-left-color: var(--accent); padding-left: var(--sp-6); }
+  .head-actions { margin-top: auto; }
+  .head-actions .btn-primary { flex: 1 1 100%; }
+}
 
 /* ── sections ────────────────────────────────────────────────────── */
 .hero, .sec { position: relative; z-index: 1; max-width: var(--max); margin: 0 auto; }

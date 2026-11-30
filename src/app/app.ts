@@ -10,6 +10,9 @@ type Lang = 'th' | 'en';
 
 interface Particle { x: number; y: number; vx: number; vy: number; radius: number; color: string; }
 
+const LINK_DIST = 140;   // max distance for a web strand between two nodes
+const MOUSE_LINK = 190;  // strands from the pointer to nearby nodes
+
 interface Project {
   no: string;
   image?: string;
@@ -27,8 +30,8 @@ interface Certificate { img: string; title: string; org: string; date: string; }
 /* Particle field, retuned to the steel accent so it reads as a technical
    ground in both themes instead of the old indigo/pink glow. */
 const THEME_CANVAS = {
-  light: { trail: 'rgba(242, 242, 243, 0.30)', composite: 'source-over' as GlobalCompositeOperation, alpha: 0.34, palette: ['#5980a6', '#749dc4', '#94bcd3'] },
-  dark: { trail: 'rgba(26, 28, 29, 0.28)', composite: 'lighter' as GlobalCompositeOperation, alpha: 0.55, palette: ['#5980a6', '#749dc4', '#94bce3'] }
+  light: { bg: '#f2f2f3', line: '89, 128, 166', lineAlpha: 0.32, alpha: 0.6, palette: ['#5980a6', '#749dc4', '#94bcd3'] },
+  dark: { bg: '#1a1c1d', line: '148, 188, 227', lineAlpha: 0.28, alpha: 0.8, palette: ['#5980a6', '#749dc4', '#94bce3'] }
 };
 
 const SUN = ['M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z', 'M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4'];
@@ -588,7 +591,7 @@ export class App implements AfterViewInit, OnDestroy {
 
   private spawnParticles(): void {
     const canvas = this.canvasRef.nativeElement;
-    const count = Math.min(70, Math.round((canvas.width * canvas.height) / 24000));
+    const count = Math.min(110, Math.round((canvas.width * canvas.height) / 14000));
     const palette = THEME_CANVAS[this.theme()].palette;
 
     this.particles = Array.from({ length: count }, () => ({
@@ -603,49 +606,81 @@ export class App implements AfterViewInit, OnDestroy {
 
   private stepParticles(dt: number): void {
     const canvas = this.canvasRef.nativeElement;
-    const gravityRadius = 220;
+    const w = canvas.width, h = canvas.height;
 
     for (const p of this.particles) {
       if (this.mouse.active) {
         const dx = this.mouse.x - p.x;
         const dy = this.mouse.y - p.y;
         const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-        if (dist < gravityRadius) {
-          const pull = (1 - dist / gravityRadius) * 0.6;
+        if (dist < MOUSE_LINK) {
+          const pull = (1 - dist / MOUSE_LINK) * 0.02;
           p.vx += (dx / dist) * pull * dt;
           p.vy += (dy / dist) * pull * dt;
         }
       }
 
-      p.vx *= 0.97;
-      p.vy *= 0.97;
+      // keep a slow, steady drift
+      const speed = Math.hypot(p.vx, p.vy);
+      const max = 0.9;
+      if (speed > max) { p.vx = (p.vx / speed) * max; p.vy = (p.vy / speed) * max; }
+
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      if (p.x < 0) p.x = canvas.width;
-      if (p.x > canvas.width) p.x = 0;
-      if (p.y < 0) p.y = canvas.height;
-      if (p.y > canvas.height) p.y = 0;
+      if (p.x < 0 || p.x > w) { p.vx *= -1; p.x = Math.max(0, Math.min(w, p.x)); }
+      if (p.y < 0 || p.y > h) { p.vy *= -1; p.y = Math.max(0, Math.min(h, p.y)); }
     }
   }
 
   private drawFrame(): void {
     const canvas = this.canvasRef.nativeElement;
     const ctx = this.ctx;
-    const palette = THEME_CANVAS[this.theme()];
+    const theme = THEME_CANVAS[this.theme()];
+    const ps = this.particles;
 
-    ctx.fillStyle = palette.trail;
+    ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.globalCompositeOperation = palette.composite;
-    for (const p of this.particles) {
+    // web strands between nearby nodes
+    ctx.lineWidth = 1;
+    for (let i = 0; i < ps.length; i++) {
+      const a = ps[i];
+      for (let j = i + 1; j < ps.length; j++) {
+        const b = ps[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > LINK_DIST * LINK_DIST) continue;
+        const o = (1 - Math.sqrt(d2) / LINK_DIST) * theme.lineAlpha;
+        ctx.strokeStyle = `rgba(${theme.line}, ${o})`;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
+
+    // strands from the pointer to nearby nodes
+    if (this.mouse.active) {
+      for (const p of ps) {
+        const d = Math.hypot(p.x - this.mouse.x, p.y - this.mouse.y);
+        if (d > MOUSE_LINK) continue;
+        ctx.strokeStyle = `rgba(${theme.line}, ${(1 - d / MOUSE_LINK) * theme.lineAlpha * 1.8})`;
+        ctx.beginPath();
+        ctx.moveTo(this.mouse.x, this.mouse.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+    }
+
+    // nodes
+    ctx.globalAlpha = theme.alpha;
+    for (const p of ps) {
       ctx.beginPath();
       ctx.fillStyle = p.color;
-      ctx.globalAlpha = palette.alpha;
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
   }
 }
